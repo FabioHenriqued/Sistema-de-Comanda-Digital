@@ -1,20 +1,22 @@
 import "./layout.js";
-import { createButton, createCard, createEmptyState, createField, createModal, showMessage } from "./components.js";
+import { ApiError } from "./api.js";
+import { abrirDialogo, createButton, createCard, createEmptyState, createField, createModal, showMessage } from "./components.js";
 import { excluirProduto, listarProdutosAtivos, salvarProduto } from "./produtos.js";
 import { validarProduto } from "./validacao-produto.js";
 
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-function precoEmPartes(centavos) {
-  const fracao = centavos % 100;
-  return [(centavos - fracao) / 100, String(fracao).padStart(2, "0")];
-}
-
-function formatarPreco(centavos) {
-  const [reais, fracao] = precoEmPartes(centavos);
-  return moeda.formatToParts(reais)
-    .map(({ type, value }) => type === "fraction" ? fracao : value)
-    .join("");
+function mensagemDeErro(erro, padrao) {
+  if (!(erro instanceof ApiError)) return padrao;
+  if (erro.status === null || erro.status === 401) return erro.message;
+  if (erro.status === 403) return "Acesso aos produtos negado. Se necessário, saia e entre novamente.";
+  if (erro.status === 404) return "Produto não encontrado.";
+  if (erro.status === 400 && typeof erro.body === "string") {
+    const mensagem = erro.body.trim();
+    if (["O nome é obrigatório", "O preço tem que ser maior que 0", "Informe um preço com até duas casas decimais",
+      "O preço ultrapassa o limite permitido"].includes(mensagem)) return mensagem;
+  }
+  return padrao;
 }
 
 function criarCampo(rotulo, nome) {
@@ -46,13 +48,13 @@ function iniciarProdutos() {
     const nome = document.createElement("h2");
     nome.textContent = produto.nome;
     const preco = document.createElement("p");
-    preco.textContent = formatarPreco(produto.precoUnitarioCentavos);
+    preco.textContent = moeda.format(produto.valorUnitario);
 
     const editar = createButton("Editar", {
-      variant: "secondary", onClick: () => abrirEditor(produto),
+      variant: "secondary", onClick: (evento) => abrirEditor(produto, evento.currentTarget),
     });
     const excluir = createButton("Excluir", {
-      variant: "danger", onClick: () => abrirConfirmacao(produto),
+      variant: "danger", onClick: (evento) => abrirConfirmacao(produto, evento.currentTarget),
     });
     editar.setAttribute("aria-label", `Editar ${produto.nome}`);
     excluir.setAttribute("aria-label", `Excluir ${produto.nome}`);
@@ -64,7 +66,10 @@ function iniciarProdutos() {
     return item;
   }
 
-  async function atualizarLista() {
+  async function atualizarLista({ aposAlteracao = false } = {}) {
+    lista.setAttribute("aria-busy", "true");
+    estado.classList.remove("message--error");
+    estado.textContent = "Carregando produtos…";
     try {
       const produtos = await listarProdutosAtivos();
       lista.replaceChildren(...produtos.map(criarCartao));
@@ -72,17 +77,27 @@ function iniciarProdutos() {
       if (!produtos.length) {
         estado.append(createCard(createEmptyState("Nenhum produto cadastrado")));
       }
-    } catch {
-      showMessage(estado, "Não foi possível carregar os produtos.", "error");
+    } catch (erro) {
+      if (aposAlteracao) lista.replaceChildren();
+      showMessage(estado, mensagemDeErro(erro, "Não foi possível carregar os produtos."), "error");
+      estado.append(createButton("Tentar novamente", { variant: "secondary", onClick: () => atualizarLista() }));
+    } finally {
+      lista.removeAttribute("aria-busy");
     }
   }
 
-  function abrirModal({ titulo, conteudo, foco, acao, variante, executar, sucesso }) {
+  function abrirModal({ titulo, conteudo, foco, origem, descricao, acao, variante, executar, sucesso, falha }) {
     const form = document.createElement("form");
     form.noValidate = true;
     form.append(...conteudo);
     const dialog = createModal(titulo, form);
     dialog.classList.add("product-modal");
+    if (descricao) {
+      descricao.id = `${dialog.getAttribute("aria-labelledby")}-descricao`;
+      dialog.setAttribute("aria-describedby", descricao.id);
+    }
+    const campos = Array.from(form.querySelectorAll("input"));
+    const valoresOriginais = campos.map(({ value }) => value);
 
     const erro = document.createElement("div");
     erro.setAttribute("role", "alert");
@@ -94,9 +109,9 @@ function iniciarProdutos() {
     form.append(erro, acoes);
 
     dialog.addEventListener("cancel", (evento) => {
-      if (confirmar.disabled) evento.preventDefault();
+      if (confirmar.disabled || (campos.some(({ value }, indice) => value !== valoresOriginais[indice])
+        && !window.confirm("Descartar as alterações não salvas neste produto?"))) evento.preventDefault();
     });
-    dialog.addEventListener("close", () => dialog.remove(), { once: true });
     form.addEventListener("submit", async (evento) => {
       evento.preventDefault();
       if (confirmar.disabled) return;
@@ -104,39 +119,41 @@ function iniciarProdutos() {
       erro.textContent = "";
 
       try {
+        confirmar.textContent = "Aguarde…";
         if (!await executar()) return;
+        await atualizarLista({ aposAlteracao: true });
         dialog.close();
         showMessage(mensagem, sucesso);
-        await atualizarLista();
-        novo.focus();
-      } catch {
-        showMessage(erro, "Não foi possível concluir a operação. Tente novamente.", "error");
+      } catch (causa) {
+        showMessage(erro, mensagemDeErro(causa, falha), "error");
       } finally {
         confirmar.disabled = cancelar.disabled = false;
+        confirmar.textContent = acao;
       }
     });
 
     document.body.append(dialog);
-    dialog.showModal();
-    (foco ?? cancelar).focus();
+    abrirDialogo(dialog, { foco: foco ?? cancelar, origem, alternativa: novo, remover: true });
   }
 
-  function abrirEditor(produto) {
+  function abrirEditor(produto, origem) {
     const nome = criarCampo("Nome do Produto", "nome");
     const preco = criarCampo("Preço Unitário", "preco");
     preco.input.inputMode = "decimal";
     preco.input.placeholder = "Ex.: 15,00";
     if (produto) {
       nome.input.value = produto.nome;
-      preco.input.value = precoEmPartes(produto.precoUnitarioCentavos).join(",");
+      preco.input.value = produto.valorUnitario.toFixed(2).replace(".", ",");
     }
 
     abrirModal({
       titulo: produto ? "Editar Produto" : "Novo Produto",
       conteudo: [nome.field, preco.field],
       foco: nome.input,
+      origem,
       acao: "Salvar Produto",
       sucesso: produto ? "Produto atualizado com sucesso" : "Produto cadastrado com sucesso",
+      falha: produto ? "Não foi possível atualizar o produto." : "Não foi possível cadastrar o produto.",
       async executar() {
         const valores = { nome: nome.input.value, preco: preco.input.value };
         const { erros } = validarProduto(valores.nome, valores.preco);
@@ -152,7 +169,7 @@ function iniciarProdutos() {
     });
   }
 
-  function abrirConfirmacao(produto) {
+  function abrirConfirmacao(produto, origem) {
     const pergunta = document.createElement("p");
     pergunta.textContent = "Deseja realmente excluir este produto?";
     const nome = document.createElement("strong");
@@ -160,9 +177,12 @@ function iniciarProdutos() {
     abrirModal({
       titulo: "Excluir Produto",
       conteudo: [pergunta, nome],
+      origem,
+      descricao: pergunta,
       acao: "Excluir Produto",
       variante: "danger",
       sucesso: "Produto excluído com sucesso",
+      falha: "Não foi possível excluir o produto.",
       async executar() {
         await excluirProduto(produto.id);
         return true;
@@ -170,7 +190,7 @@ function iniciarProdutos() {
     });
   }
 
-  novo.addEventListener("click", () => abrirEditor());
+  novo.addEventListener("click", () => abrirEditor(undefined, novo));
   atualizarLista();
 }
 

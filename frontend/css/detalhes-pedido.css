@@ -79,10 +79,6 @@
   margin: 0;
 }
 
-.order-delete-modal #aviso-exclusao {
-  color: var(--color-danger);
-}
-
 .order-delete-modal [role="alert"]:not(:empty),
 .order-finish-modal [role="alert"]:not(:empty) {
   margin-block-end: 1rem;

@@ -1,4 +1,5 @@
-import { getAuthenticatedUser, signIn } from "./auth.js";
+import { ApiError } from "./api.js";
+import { mensagemSessaoInvalida, readSession, signIn } from "./auth.js";
 import { showMessage } from "./components.js";
 
 const ordersPage = "./pages/pedidos-em-aberto.html";
@@ -7,10 +8,21 @@ const email = form.elements.email;
 const password = form.elements.senha;
 const message = form.querySelector("#login-message");
 const toggle = form.querySelector(".password-toggle");
+const submit = form.querySelector('[type="submit"]');
+const submitLabel = submit.textContent;
+let submitting = false;
 
-function redirectIfAuthenticated() {
-  if (!getAuthenticatedUser()) return;
-  window.location.replace(ordersPage);
+function restoreSession() {
+  const { session, reason } = readSession();
+  if (session) {
+    window.location.replace(ordersPage);
+    return;
+  }
+
+  const sessionReason = reason ?? new URLSearchParams(window.location.search).get("sessao");
+  if (["expired", "invalid", "unauthorized"].includes(sessionReason)) {
+    showError(mensagemSessaoInvalida);
+  }
 }
 
 function clearError() {
@@ -41,16 +53,16 @@ function restoreLogin(event) {
     setPasswordVisible(false);
     clearError();
   }
-  redirectIfAuthenticated();
+  restoreSession();
 }
 
 window.addEventListener("pageshow", restoreLogin);
-redirectIfAuthenticated();
 
 toggle.addEventListener("click", () => setPasswordVisible(password.type === "password"));
 form.addEventListener("input", clearError);
-form.addEventListener("submit", (event) => {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (submitting) return;
   clearError();
 
   const emptyFields = [email, password].filter((input) => input.validity.valueMissing);
@@ -64,14 +76,28 @@ form.addEventListener("submit", (event) => {
     return;
   }
 
-  if (!signIn(email.value, password.value)) {
-    showError("E-mail ou senha inválidos", email, password);
-    return;
+  submitting = true;
+  submit.disabled = true;
+  submit.textContent = "Entrando…";
+  form.setAttribute("aria-busy", "true");
+  try {
+    await signIn(email.value, password.value);
+    password.value = "";
+    window.location.replace(ordersPage);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      showError("E-mail ou senha inválidos.", email, password);
+    } else {
+      showError(error instanceof ApiError ? error.message : "Não foi possível iniciar a sessão.");
+    }
+  } finally {
+    submitting = false;
+    submit.disabled = false;
+    submit.textContent = submitLabel;
+    form.removeAttribute("aria-busy");
   }
-
-  password.value = "";
-  window.location.replace(ordersPage);
 });
 
 toggle.disabled = false;
-form.querySelector('[type="submit"]').disabled = false;
+submit.disabled = false;
+restoreSession();

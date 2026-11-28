@@ -62,9 +62,43 @@ export function createModal(title, ...content) {
   const heading = element("h2", "modal__title", title);
   heading.id = `modal-${++modalCount}`;
   dialog.setAttribute("aria-labelledby", heading.id);
-  const close = createButton("Fechar", { variant: "secondary", onClick: () => dialog.close() });
+  const close = createButton("Fechar", {
+    variant: "secondary",
+    onClick() {
+      if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
+    },
+  });
   const actions = element("div", "modal__actions");
   actions.append(close);
   dialog.append(heading, ...content, actions);
   return dialog;
+}
+
+export function abrirDialogo(dialogo, { foco, origem = document.activeElement, alternativa, remover = false } = {}) {
+  const teclado = new AbortController();
+  dialogo.addEventListener("keydown", (evento) => {
+    if (evento.key !== "Tab") return;
+    const controles = [...dialogo.querySelectorAll("button, input, select, textarea, a[href], [tabindex]")]
+      .filter((elemento) => elemento.tabIndex >= 0 && !elemento.matches(":disabled") && elemento.getClientRects().length);
+    if (!controles.length) {
+      evento.preventDefault();
+      return;
+    }
+    const primeiro = controles[0];
+    const ultimo = controles.at(-1);
+    if (!controles.includes(document.activeElement)
+      || (evento.shiftKey ? document.activeElement === primeiro : document.activeElement === ultimo)) {
+      evento.preventDefault();
+      (evento.shiftKey ? ultimo : primeiro).focus();
+    }
+  }, { signal: teclado.signal });
+  dialogo.addEventListener("close", () => {
+    teclado.abort();
+    if (remover) dialogo.remove();
+    const retorno = origem?.isConnected && origem.getClientRects().length && !origem.matches(":disabled")
+      ? origem : alternativa;
+    retorno?.focus();
+  }, { once: true });
+  dialogo.showModal();
+  foco?.focus();
 }

@@ -1,34 +1,51 @@
-import { getAuthenticatedUser, signOut } from "./auth.js";
-import { createEmptyState } from "./components.js";
+import { readSession, signOut } from "./auth.js";
+import { abrirDialogo, createEmptyState } from "./components.js";
 
 const pages = [
   ["pedidos-em-aberto", "Pedidos em Aberto"],
   ["novo-pedido", "Novo Pedido"],
   ["produtos", "Produtos"],
-  ["historico", "Histórico"],
 ];
 
 const currentPage = document.body.dataset.page;
 const loginPage = "../index.html";
 
-function checkSession() {
-  const authenticated = Boolean(getAuthenticatedUser());
-  document.body.hidden = !authenticated;
-  if (!authenticated) window.location.replace(loginPage);
-  return authenticated;
+let expirationTimer;
+let redirecionando = false;
+
+function checkSession(fallbackReason) {
+  clearTimeout(expirationTimer);
+  const { session, expiresAt, reason } = readSession();
+  document.body.hidden = !session;
+  if (!session) {
+    if (redirecionando) return null;
+    redirecionando = true;
+    const sessionReason = reason ?? fallbackReason;
+    window.location.replace(sessionReason ? `${loginPage}?sessao=${sessionReason}` : loginPage);
+  } else {
+    const remaining = expiresAt * 1000 - Date.now();
+    expirationTimer = setTimeout(checkSession, Math.min(remaining, 2_147_483_647));
+  }
+  return session;
 }
 
-if (checkSession()) initializeLayout();
+const session = checkSession();
+if (session) initializeLayout(session.nome);
 
-window.addEventListener("pageshow", checkSession);
+window.addEventListener("pageshow", () => checkSession());
+window.addEventListener("session-unauthorized", () => checkSession("unauthorized"));
 window.addEventListener("pagehide", () => {
+  clearTimeout(expirationTimer);
   document.body.hidden = true;
 });
 
-function initializeLayout() {
+function initializeLayout(userName) {
   const shell = document.querySelector("#app-shell");
+  const conteudo = document.querySelector("#conteudo");
+  if (conteudo) conteudo.tabIndex = -1;
 
   shell.innerHTML = `
+    <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
     <header class="app-header">
       <div class="app-header__inner">
         <button class="menu-toggle" type="button" aria-label="Abrir menu"
@@ -61,6 +78,9 @@ function initializeLayout() {
       <li class="navigation__exit"><button type="button">Sair</button></li>
     </ul>
   `;
+  const account = document.createElement("small");
+  account.textContent = userName;
+  navigation.prepend(account);
 
   navigation.querySelector(".navigation__exit button").addEventListener("click", () => {
     signOut();
@@ -70,6 +90,7 @@ function initializeLayout() {
   const drawer = shell.querySelector(".menu-drawer");
   const sidebar = shell.querySelector(".app-sidebar");
   const toggle = shell.querySelector(".menu-toggle");
+  const fecharMenu = shell.querySelector(".menu-close");
   const wideScreen = matchMedia("(min-width: 56rem)");
 
   function placeNavigation() {
@@ -80,11 +101,11 @@ function initializeLayout() {
   }
 
   toggle.addEventListener("click", () => {
-    drawer.showModal();
+    abrirDialogo(drawer, { foco: fecharMenu, origem: toggle, alternativa: navigation.querySelector("a") });
     toggle.setAttribute("aria-expanded", "true");
   });
 
-  shell.querySelector(".menu-close").addEventListener("click", () => drawer.close());
+  fecharMenu.addEventListener("click", () => drawer.close());
   drawer.addEventListener("close", () => toggle.setAttribute("aria-expanded", "false"));
   drawer.addEventListener("click", (event) => {
     if (event.target !== drawer) return;

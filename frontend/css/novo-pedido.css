@@ -48,18 +48,14 @@
 
 .new-order__quantity {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
 
-.new-order__quantity output {
-  min-inline-size: 2ch;
-  text-align: center;
-}
-
 .new-order__quantity .button {
-  padding-inline: 0.5rem;
-  font-size: 1.25rem;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
 }
 
 .new-order__total {

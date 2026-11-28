@@ -94,12 +94,26 @@
   display: none;
 }
 
+.skip-link {
+  position: fixed;
+  inset: 0.5rem auto auto 0.5rem;
+  z-index: 2;
+  padding: 0.75rem;
+  color: var(--color-dark-green);
+  background: var(--color-white);
+}
+
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+
 .menu-drawer {
   inset: 0 auto 0 0;
   inline-size: min(20rem, 88vw);
   max-inline-size: none;
   block-size: 100%;
   max-block-size: none;
+  overflow-y: auto;
   margin: 0;
   padding: 1rem;
   border: 0;
@@ -126,6 +140,7 @@ body:has(dialog:modal) {
 }
 
 .menu-close {
+  margin: 0;
   font-size: 1.375rem;
   line-height: 1;
 }
