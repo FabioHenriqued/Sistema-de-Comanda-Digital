@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript"/>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/Apache%20Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white" alt="Apache Maven" />
+  <img src="https://img.shields.io/badge/Apache%20Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white" alt="Apache Maven" />assim?
   <img src="https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white" alt="Spring Security"/>
   <img src="https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white" alt="JWT"/>
 </p>
@@ -231,4 +231,186 @@ O PostgreSQL é utilizado como banco de dados relacional da aplicação.
 
 As principais entidades são:
 
-- **Usuario:** armazena os dados dos usuários e suas
+- **Usuario:** armazena os dados dos usuários e suas credenciais.
+- **Produto:** armazena os produtos cadastrados, incluindo nome e preço.
+- **Pedido:** representa os pedidos associados às mesas, contendo status, usuário responsável, horários e valor total.
+- **ItemPedido:** representa os produtos associados a cada pedido, incluindo quantidade e preço unitário.
+
+O relacionamento entre pedidos e itens permite que um pedido possua vários produtos.
+
+O sistema utiliza `@Version` para controle de concorrência otimista e validações para preservar a integridade das informações.
+
+## 🚀 Como executar o projeto
+
+### Pré-requisitos
+
+- Java JDK 21.
+- PostgreSQL.
+- Git.
+- Navegador atualizado.
+
+O Maven não precisa ser instalado globalmente, pois o projeto possui Maven Wrapper.
+
+### 1. Clonar o repositório
+
+```bash
+git clone https://github.com/FabioHenriqued/Sistema-de-Comanda-Digital.git
+```
+
+### 2. Acessar a pasta do projeto
+
+```bash
+cd Sistema-de-Comanda-Digital
+```
+
+### 3. Configurar o banco de dados
+
+Crie um banco de dados PostgreSQL para a aplicação.
+
+```sql
+CREATE DATABASE comanda_digital;
+```
+
+Configure as variáveis de ambiente utilizadas pelo backend:
+
+| Variável | Descrição |
+|---|---|
+| `DB_URL` | URL JDBC do PostgreSQL |
+| `DB_USERNAME` | Usuário do banco |
+| `DB_PASSWORD` | Senha do banco |
+| `JWT_SECRET` | Chave secreta utilizada na assinatura dos tokens JWT |
+
+Exemplo de configuração no Linux:
+
+```bash
+export DB_URL="jdbc:postgresql://localhost:5432/comanda_digital"
+export DB_USERNAME="postgres"
+export DB_PASSWORD="sua_senha"
+export JWT_SECRET="sua_chave_secreta"
+```
+
+A chave JWT deve ser forte e mantida em segredo. Ela pode ser gerada com:
+
+```bash
+openssl rand -base64 32
+```
+
+**Importante:** o Spring Boot não carrega arquivos `.env` automaticamente. As variáveis precisam ser exportadas no ambiente ou disponibilizadas por um mecanismo de configuração local.
+
+Nunca envie senhas ou chaves secretas para o GitHub.
+
+O Hibernate está configurado com `ddl-auto=validate`, portanto o banco precisa possuir a estrutura esperada pela aplicação antes da inicialização.
+
+### 4. Executar o backend
+
+Linux:
+
+```bash
+./mvnw spring-boot:run
+```
+
+Windows:
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Após a inicialização, o backend estará disponível, por padrão, em:
+
+```text
+http://localhost:8080
+```
+
+### 5. Executar o frontend
+
+O frontend deve ser servido por um servidor HTTP local, como o Live Server durante o desenvolvimento.
+
+Não é recomendado abrir diretamente o arquivo HTML pelo endereço `file://`, pois isso pode interferir na comunicação com a API.
+
+Configure o endereço da API no frontend de acordo com o ambiente em que a aplicação estiver sendo executada.
+
+## 🧪 Testes
+
+O projeto possui estrutura de testes automatizados.
+
+Para executar os testes do backend:
+
+Linux:
+
+```bash
+./mvnw test
+```
+
+Windows:
+
+```powershell
+.\mvnw.cmd test
+```
+
+## 🏠 Implantação em rede local
+
+A implantação planejada é destinada ao uso dentro do próprio estabelecimento, utilizando a mesma rede Wi-Fi.
+
+```text
+          Rede Wi-Fi
+              |
+      -----------------
+      |               |
+   Celular 1       Celular 2
+      |               |
+      -----------------
+              |
+       Notebook servidor
+              |
+      ---------------------
+      |         |         |
+   Frontend  Backend  PostgreSQL
+```
+
+O notebook será responsável por executar o frontend, a API e o banco de dados.
+
+Os celulares acessarão o sistema pelo navegador, utilizando o endereço IP local do notebook.
+
+Para que o acesso funcione, o notebook deverá permanecer ligado e conectado à rede Wi-Fi durante o funcionamento do estabelecimento.
+
+## 🐳 Docker
+
+A utilização de Docker e Docker Compose está prevista como uma melhoria para facilitar a implantação e a execução dos serviços em outros computadores.
+
+A proposta é executar frontend, backend e PostgreSQL em containers separados, com persistência dos dados do banco por meio de volumes Docker.
+
+**Observação:** a configuração de Docker Compose ainda precisa ser implementada no repositório. Portanto, as instruções de execução apresentadas nesta versão utilizam a configuração convencional do projeto.
+
+## 🔒 Segurança
+
+O sistema utiliza:
+
+- Spring Security para autenticação e autorização.
+- JWT para autenticação das requisições.
+- BCrypt para proteção das senhas.
+- Controle de acesso baseado em perfis.
+- Validação da identidade do usuário autenticado.
+- Variáveis de ambiente para informações sensíveis.
+- Controle de concorrência otimista para pedidos.
+
+A chave JWT deve permanecer privada e não deve ser armazenada diretamente no código-fonte ou enviada ao repositório.
+
+## 🎯 Objetivo do projeto
+
+O projeto foi desenvolvido com o propósito de aplicar conhecimentos de desenvolvimento de software, programação orientada a objetos, desenvolvimento web, construção de APIs REST, segurança da informação e persistência de dados.
+
+Além do objetivo acadêmico, a aplicação busca oferecer uma solução prática para digitalizar o gerenciamento de pedidos de um estabelecimento.
+
+## 👥 Equipe
+
+| Integrante | GitHub |
+|---|---|
+| Fábio Henrique Duarte de Oliveira | [@FabioHenriqued](https://github.com/FabioHenriqued) |
+| Venancio Borges Neto | [@venancioborges](https://github.com/venancioborges) |
+| Ennio Ryan Alexandre Bobô | [@ennioryan](https://github.com/ennioryan) |
+
+---
+
+<p align="center">
+  Desenvolvido com ☕ e dedicação.
+</p>
