@@ -198,7 +198,7 @@ Este projeto foi desenvolvido como parte de uma atividade acadêmica, com o prop
 
 ---
 
-\<p align="center">
-&#x20; Desenvolvido com ☕ e dedicação.
-\</p>
+<p align="center">
+  Desenvolvido com ☕ e dedicação.
+</p>
 
