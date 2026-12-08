@@ -302,6 +302,7 @@ Nunca envie senhas ou chaves secretas para o GitHub.
 O Hibernate está configurado com `ddl-auto=validate`, portanto o banco precisa possuir a estrutura esperada pela aplicação antes da inicialização.
 
 ### 4. Executar o backend
+Protótipo: https://comanda-digital-prototipo.netlify.app/
 
 Linux:
 
